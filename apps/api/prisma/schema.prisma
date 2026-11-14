@@ -1,0 +1,80 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  DRIVER
+}
+
+enum OrderStatus {
+  CREATED
+  ASSIGNED
+  PICKED_UP
+  ARRIVED
+  AWAITING_CUSTOMER
+  DELIVERED
+  RESCHEDULED
+  ADDRESS_PENDING
+  RETURNED
+  CANCELLED
+}
+
+enum FailureReason {
+  NOT_ANSWERING
+  DAMAGED
+  WRONG_ADDRESS
+  REFUSED
+}
+
+model User {
+  id           String  @id @default(cuid())
+  name         String
+  phone        String  @unique
+  role         Role
+  passwordHash String
+  orders       Order[]
+}
+
+model Order {
+  id              String         @id @default(cuid())
+  code            String         @unique
+  customerName    String
+  customerPhone   String
+  address         String
+  lat             Float?
+  lng             Float?
+  status          OrderStatus    @default(CREATED)
+  failureReason   FailureReason?
+  driverId        String?
+  driver          User?          @relation(fields: [driverId], references: [id])
+  trackingToken   String         @unique
+  scheduledFor    DateTime?
+  parentOrderId   String?
+  addressDeadline DateTime?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  events          OrderEvent[]
+
+  @@index([driverId, status])
+}
+
+model OrderEvent {
+  id        String         @id @default(cuid())
+  orderId   String
+  order     Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  type      String
+  status    OrderStatus?
+  reason    FailureReason?
+  actorId   String?
+  note      String?
+  createdAt DateTime       @default(now())
+
+  @@index([orderId, createdAt])
+  @@index([type, createdAt])
+}

@@ -1,0 +1,10 @@
+node_modules
+dist
+.env
+.cc-sessions/
+CLAUDE-Archive.md
+.superpowers/
+*.tsbuildinfo
+.env.local
+.next
+coverage

@@ -1,0 +1,47 @@
+# `docker compose up -d`                    -> Postgres + Redis only (local development)
+# `docker compose --profile full up --build` -> the whole stack: DB, Redis, API :3000, web :3001
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: delivery
+      POSTGRES_PASSWORD: delivery
+      POSTGRES_DB: delivery
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data, ./docker/initdb:/docker-entrypoint-initdb.d]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U delivery"]
+      interval: 5s
+      retries: 10
+  redis:
+    image: redis:7
+    ports: ["6379:6379"]
+    volumes: [redisdata:/data]
+
+  api:
+    profiles: [full]
+    build: ./apps/api
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_started }
+    environment:
+      DATABASE_URL: postgresql://delivery:delivery@postgres:5432/delivery
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: demo-only-change-me
+      PUBLIC_WEB_URL: http://localhost:3001
+      NOTIFIER: console
+      # Demo timings: call prompt after 10 s, 2 minutes to fix an address.
+      CALL_PROMPT_DELAY_MS: "10000"
+      ADDRESS_FIX_WINDOW_MS: "120000"
+    ports: ["3000:3000"]
+  web:
+    profiles: [full]
+    build:
+      context: ./apps/web
+      args: { NEXT_PUBLIC_API_URL: "http://localhost:3000" }
+    depends_on: [api]
+    ports: ["3001:3001"]
+
+volumes:
+  pgdata:
+  redisdata:
